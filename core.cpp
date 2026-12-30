@@ -2,6 +2,7 @@
 #include<cstdint>
 #include<deque>
 #include<map>
+#include <unordered_map>
 #include<vector>
 #include<algorithm>
 #include<iostream>
@@ -43,24 +44,70 @@ class OrderBook{
     public:
         OrderBook() = default;
 
-        void process_order(Order incoming){
-            if(incoming.side == Side::Buy){
+        bool process_order(Order incoming) {
+            if (orders_.find(incoming.orderID) != orders_.end()) {
+                cerr << "Duplicate orderID: " << incoming.orderID << '\n';
+                return false;
+            }
+
+            if (incoming.side == Side::Buy) {
                 match_buy(incoming, asks_);
                 if (incoming.quantity > 0) {
                     bids_[incoming.price].push_back(incoming);
+                    orders_[incoming.orderID] = incoming;
                 }
-            }
-            else{
+            } else {
                 match_sell(incoming, bids_);
                 if (incoming.quantity > 0) {
                     asks_[incoming.price].push_back(incoming);
+                    orders_[incoming.orderID] = incoming;
                 }
             }
+            return true;
+        }
+
+        bool cancel_order(uint64_t id){
+            if(orders_.find(id)==orders_.end()){
+                cerr << "The passed order with orderID: " << id << "does not exist. Retry.\n";
+                return false;
+            }
+            int64_t erasePrice = orders_[id].price;
+            Side eraseSide = orders_[id].side;
+
+            if(eraseSide == Side::Buy){
+                auto erase_it = bids_.find(erasePrice);
+                if(erase_it!=bids_.end()){
+                    auto& queue = erase_it->second;
+                    auto it = find_if(queue.begin(), queue.end(), [id](const Order& o){return o.orderID == id;});
+                    if(it != queue.end()){
+                        queue.erase(it);
+                    }
+                    if(queue.empty()){
+                        bids_.erase(erase_it);
+                    }
+                }
+            }
+            else{
+                auto erase_it = asks_.find(erasePrice);
+                if(erase_it!=asks_.end()){
+                    auto& queue = erase_it->second;
+                    auto it = find_if(queue.begin(), queue.end(), [id](const Order& o){return o.orderID == id;});
+                    if(it != queue.end()){
+                        queue.erase(it);
+                    }
+                    if(queue.empty()){
+                        asks_.erase(erase_it);
+                    }
+                }
+            }
+            orders_.erase(id);
+            return true;
         }
 
     private:
         map<int64_t, deque<Order>, greater<int64_t>> bids_;
         map<int64_t, deque<Order>> asks_;
+        unordered_map<uint64_t, Order> orders_;
 
         void match_sell(Order& incoming, map<int64_t, deque<Order>, greater<int64_t>>& bids){
             while(incoming.quantity>0 && !bids.empty()){
@@ -81,6 +128,7 @@ class OrderBook{
                     resting.quantity-=fill_qty;
                     if(resting.quantity == 0){
                         queue.pop_front();
+                        orders_.erase(resting.orderID);
                     }
                 }
                 if(queue.empty()){
@@ -107,6 +155,7 @@ class OrderBook{
                     resting.quantity-=fill_qty;
                     if(resting.quantity == 0){
                         queue.pop_front();
+                        orders_.erase(resting.orderID);
                     }
                 }
                 if(queue.empty()){
@@ -128,6 +177,8 @@ int main() {
     book.process_order(resting_ask);
     book.process_order(crossing_buy);
     book.process_order(resting_bid);
+
+    book.cancel_order(resting_bid.orderID);
 
     return 0;
 }

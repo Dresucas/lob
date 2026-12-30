@@ -23,5 +23,7 @@ Note 9: If `queue` (`queue` is a `deque<Order>&` (reference to the deque)) is em
 Note 10: The current code does not include processing of MarketOrders.<br>
 <br>
 <br>
-### 3. Inspection and Order Cancellation
-4.
+### 3. Inspection and Order Cancellation (Took quite some time to implement ;-;)
+Note 1: This step involves implementing a read only book and ledger inspection and order cancellation by `orderID`<br>
+Note 2: `find_if` iterates through the deque and stops at the first Order whose orderID matches `id` and handles an iterator to that position.
+Note 3: After erasing order from the queue, we involve multiple checks to keep `orders_` and `bids_`, `sells_` synchronized.
